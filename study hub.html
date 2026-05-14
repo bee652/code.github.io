@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title> Study Hub Ultimate</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:'Poppins',sans-serif;
+}
+
+body{
+  min-height:100vh;
+  background:linear-gradient(120deg,#ffd6e0,#d6e6ff,#d6fff3);
+  animation:bg 12s infinite alternate;
+  overflow-x:hidden;
+}
+
+@keyframes bg{
+  0%{filter:hue-rotate(0deg);}
+  100%{filter:hue-rotate(25deg);}
+}
+
+.container{max-width:1000px;margin:auto;padding:20px;}
+
+.card{
+  background:rgba(255,255,255,0.75);
+  backdrop-filter:blur(10px);
+  padding:20px;
+  margin:15px 0;
+  border-radius:20px;
+  box-shadow:0 10px 30px rgba(0,0,0,0.1);
+}
+
+button{
+  background:#ffb6c1;
+  border:none;
+  padding:10px;
+  border-radius:10px;
+  cursor:pointer;
+}
+
+input{
+  padding:8px;
+  margin:5px;
+  border-radius:10px;
+  border:none;
+}
+
+.hidden{display:none;}
+
+.timer{font-size:2rem;}
+
+.avatar{
+  font-size:30px;
+  margin:5px;
+  cursor:pointer;
+  padding:5px;
+  border-radius:10px;
+  border:2px solid transparent;
+}
+
+.avatar.selected{border-color:hotpink;}
+
+.popup{
+  position:fixed;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  background:white;
+  padding:25px;
+  border-radius:20px;
+  display:none;
+  z-index:999;
+}
+
+.dashboard{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:10px;
+}
+
+.stat{
+  background:white;
+  padding:10px;
+  border-radius:15px;
+  text-align:center;
+}
+
+.level{
+  height:10px;
+  background:#eee;
+  border-radius:20px;
+  overflow:hidden;
+}
+
+.level-bar{
+  height:100%;
+  background:hotpink;
+  width:0%;
+}
+
+.task-item{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin:5px 0;
+  padding:5px;
+  background:white;
+  border-radius:10px;
+}
+
+/* FLOATING EMOJIS */
+.float-emoji{
+  position:fixed;
+  bottom:-50px;
+  font-size:24px;
+  opacity:0.7;
+  animation:floatUp linear infinite;
+  pointer-events:none;
+  z-index:0;
+}
+
+@keyframes floatUp{
+  0%{transform:translateY(0);opacity:0;}
+  10%{opacity:0.8;}
+  100%{transform:translateY(-110vh) rotate(360deg);opacity:0;}
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div class="card" id="login">
+  <h2>🌸Study Hub</h2>
+
+  <input id="name" placeholder="Enter name">
+
+  <p>Choose Emoji Avatar:</p>
+  <span class="avatar" onclick="selectAvatar(this)">🌸</span>
+  <span class="avatar" onclick="selectAvatar(this)">✨</span>
+  <span class="avatar" onclick="selectAvatar(this)">📚</span>
+  <span class="avatar" onclick="selectAvatar(this)">🧠</span>
+  <span class="avatar" onclick="selectAvatar(this)">🌷</span>
+
+  <br>
+  <button onclick="login()">Enter</button>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+
+<div class="card">
+<h2 id="welcome"></h2>
+<p id="quote"></p>
+</div>
+
+<!-- DASHBOARD -->
+<div class="card">
+<h3>📊 Dashboard</h3>
+
+<div class="dashboard">
+  <div class="stat">⏱ <div id="mins">0</div> mins</div>
+  <div class="stat">✔ <div id="tasks">0</div></div>
+  <div class="stat">🔥 <div id="streak">0</div></div>
+  <div class="stat">⭐ <div id="xp">0 XP</div></div>
+</div>
+
+<div class="level"><div class="level-bar" id="bar"></div></div>
+</div>
+
+<!-- TIMER -->
+<div class="card">
+<h3>⏳ Timer</h3>
+<input id="h" placeholder="hrs">
+<input id="m" placeholder="min">
+<button onclick="startTimer()">Start</button>
+<div class="timer" id="time">00:00:00</div>
+</div>
+
+<!-- CHECKLIST -->
+<div class="card">
+<h3>✔ Checklist</h3>
+
+<input id="taskInput" placeholder="New task">
+<button onclick="addTask()">Add</button>
+
+<div id="taskList"></div>
+</div>
+
+<!-- CHART -->
+<div class="card">
+<h3>📈 Progress</h3>
+<canvas id="chart"></canvas>
+</div>
+
+</div>
+</div>
+
+<!-- POPUP -->
+<div class="popup" id="popup">
+<h2>🎉 Great Job!</h2>
+<button onclick="closePopup()">OK</button>
+</div>
+
+<!-- SOUND -->
+<audio id="alarm" src="https://www.soundjay.com/buttons/beep-07.mp3"></audio>
+
+<script>
+let avatar="", timer, sec=0;
+let xp=0, streak=0, minutes=0, taskCount=0;
+
+const quotes=[
+"Small progress is still progress.",
+"Study now, shine later.",
+"Consistency beats motivation.",
+"You are capable of great things.",
+"Focus is power."
+];
+
+/* LOGIN */
+function selectAvatar(el){
+document.querySelectorAll(".avatar").forEach(a=>a.classList.remove("selected"));
+el.classList.add("selected");
+avatar=el.innerText;
+}
+
+function login(){
+let n=document.getElementById("name").value;
+if(!n||!avatar) return alert("Fill all fields");
+
+document.getElementById("login").classList.add("hidden");
+document.getElementById("app").classList.remove("hidden");
+
+document.getElementById("welcome").innerText="Welcome "+n+" "+avatar;
+document.getElementById("quote").innerText=quotes[Math.floor(Math.random()*quotes.length)];
+
+load();
+update();
+drawChart();
+}
+
+/* TIMER */
+function startTimer(){
+let h=parseInt(document.getElementById("h").value)||0;
+let m=parseInt(document.getElementById("m").value)||0;
+sec=h*3600+m*60;
+
+clearInterval(timer);
+
+timer=setInterval(()=>{
+if(sec<=0){
+clearInterval(timer);
+
+/* ALARM + POPUP */
+document.getElementById("alarm").currentTime=0;
+document.getElementById("alarm").play();
+
+document.getElementById("popup").style.display="block";
+
+xp+=10;
+minutes+=h*60+m;
+
+checkStreak();
+save();
+update();
+drawChart();
+return;
+}
+
+sec--;
+
+let hr=Math.floor(sec/3600);
+let mn=Math.floor((sec%3600)/60);
+let sc=sec%60;
+
+document.getElementById("time").innerText=
+String(hr).padStart(2,'0')+":"+String(mn).padStart(2,'0')+":"+String(sc).padStart(2,'0');
+},1000);
+}
+
+/* TASKS */
+function addTask(){
+let v=document.getElementById("taskInput").value;
+if(!v) return;
+
+let div=document.createElement("div");
+div.className="task-item";
+
+div.innerHTML=`
+<span>${v}</span>
+<div>
+<button onclick="completeTask(this)">✔</button>
+<button onclick="deleteTask(this)">🗑</button>
+</div>
+`;
+
+document.getElementById("taskList").appendChild(div);
+document.getElementById("taskInput").value="";
+}
+
+function completeTask(btn){
+btn.parentElement.parentElement.style.opacity="0.5";
+taskCount++;
+xp+=5;
+update();
+save();
+}
+
+function deleteTask(btn){
+btn.parentElement.parentElement.remove();
+taskCount--;
+if(taskCount<0) taskCount=0;
+update();
+save();
+}
+
+/* STREAK */
+function checkStreak(){
+let today=new Date().toDateString();
+let last=localStorage.getItem("last")||"";
+
+if(last!==today){
+streak++;
+localStorage.setItem("last",today);
+}
+}
+
+/* UPDATE UI */
+function update(){
+document.getElementById("mins").innerText=minutes;
+document.getElementById("tasks").innerText=taskCount;
+document.getElementById("streak").innerText=streak;
+document.getElementById("xp").innerText=xp;
+
+let level=Math.floor(xp/50)*10;
+document.getElementById("bar").style.width=level+"%";
+}
+
+/* SAVE/LOAD */
+function save(){
+localStorage.setItem("xp",xp);
+localStorage.setItem("streak",streak);
+localStorage.setItem("minutes",minutes);
+localStorage.setItem("tasks",taskCount);
+}
+
+function load(){
+xp=+localStorage.getItem("xp")||0;
+streak=+localStorage.getItem("streak")||0;
+minutes=+localStorage.getItem("minutes")||0;
+taskCount=+localStorage.getItem("tasks")||0;
+}
+
+/* POPUP */
+function closePopup(){
+document.getElementById("popup").style.display="none";
+}
+
+/* CHART */
+function drawChart(){
+new Chart(document.getElementById("chart"),{
+type:"line",
+data:{
+labels:["Mon","Tue","Wed","Thu","Fri"],
+datasets:[{
+label:"Study Minutes",
+data:[10,20,30,minutes,50],
+borderColor:"hotpink"
+}]
+}
+});
+}
+
+/* FLOATING EMOJIS */
+const emojis=["✨","🌸","💖","📚","🧠","🔥","🌷","⭐","💡","💪"];
+
+function createEmoji(){
+let e=document.createElement("div");
+e.className="float-emoji";
+e.innerText=emojis[Math.floor(Math.random()*emojis.length)];
+
+e.style.left=Math.random()*100+"vw";
+e.style.fontSize=(Math.random()*20+15)+"px";
+e.style.animationDuration=(Math.random()*8+6)+"s";
+
+document.body.appendChild(e);
+
+setTimeout(()=>e.remove(),12000);
+}
+
+setInterval(createEmoji,600);
+</script>
+
+</body>
+</html>
