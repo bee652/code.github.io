@@ -1,1 +1,1 @@
-# code.github.io
+# studyhub.github.io
